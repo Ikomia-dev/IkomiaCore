@@ -48,10 +48,13 @@ class DATAPROCESSSHARED_EXPORT CMlflowTrainTask: public CDnnTrainTask
     private:
 
         void    initMlFlow();
+        void    createExperiment();
+        bool    isExperimentActive() const;
 
     private:
 
-        int     m_experimentId = -1;
+        // MLflow experiment IDs are strings, empty means no valid experiment
+        std::string m_experimentId;
 };
 
 #endif // CMLFLOWTRAINTASK_H

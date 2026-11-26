@@ -1437,9 +1437,21 @@ namespace Ikomia
             {
                 return "http://localhost:5000";
             }
-            inline std::string getBackendStoreURI()
+            // Local folder hosting the SQLite database (and artifacts by default)
+            inline std::string getStoreFolder()
             {
                 return Utils::IkomiaApp::getIkomiaFolder() + "/MLflow";
+            }
+            // SQLite database file, must match MLFLOW_DB_NAME in ikomia.dnn.monitoring (Python API)
+            inline std::string getDatabasePath()
+            {
+                return getStoreFolder() + "/mlflow.db";
+            }
+            // SQLAlchemy URI: sqlite:////abs/path/mlflow.db (POSIX) or sqlite:///C:/path/mlflow.db (Windows)
+            inline std::string getBackendStoreURI()
+            {
+                QString dbPath = QDir::fromNativeSeparators(QDir(QString::fromStdString(getDatabasePath())).absolutePath());
+                return "sqlite:///" + dbPath.toStdString();
             }
             inline std::string getArtifactURI()
             {

@@ -44,19 +44,24 @@ void CMlflowTrainTask::beginTaskRun()
 {
     CDnnTrainTask::beginTaskRun();
 
-    CPyEnsureGIL gil;
-    object mlflow = import("mlflow");
-    mlflow.attr("end_run")();
-
-    if(m_experimentId == -1)
-        return;
-
     try
     {
-        object none;
-        str strTaskName(m_name);
-        str strId(m_experimentId);
-        mlflow.attr("start_run")(none, strId, strTaskName, false);
+        CPyEnsureGIL gil;
+        object mlflow = import("mlflow");
+        mlflow.attr("end_run")();
+
+        // Experiment may have been deleted from the MLflow UI since last run
+        if(m_experimentId.empty() || !isExperimentActive())
+        {
+            createExperiment();
+            if(m_experimentId.empty())
+                return;
+        }
+
+        dict kwargs;
+        kwargs["experiment_id"] = str(m_experimentId);
+        kwargs["run_name"] = str(m_name);
+        mlflow.attr("start_run")(*tuple(), **kwargs);
 
         auto paramPtr = std::static_pointer_cast<CWorkflowTaskParam>(m_pParam);
         logParams(paramPtr->m_cfg);
@@ -87,7 +92,7 @@ void CMlflowTrainTask::endTaskRun()
 
 void CMlflowTrainTask::logParam(const std::string &key, int value)
 {
-    if(m_experimentId == -1)
+    if(m_experimentId.empty())
         return;
 
     try
@@ -106,7 +111,7 @@ void CMlflowTrainTask::logParam(const std::string &key, int value)
 
 void CMlflowTrainTask::logParam(const std::string &key, float value)
 {
-    if(m_experimentId == -1)
+    if(m_experimentId.empty())
         return;
 
     try
@@ -125,7 +130,7 @@ void CMlflowTrainTask::logParam(const std::string &key, float value)
 
 void CMlflowTrainTask::logParam(const std::string &key, const std::string &value)
 {
-    if(m_experimentId == -1)
+    if(m_experimentId.empty())
         return;
 
     try
@@ -145,7 +150,7 @@ void CMlflowTrainTask::logParam(const std::string &key, const std::string &value
 
 void CMlflowTrainTask::logParams(const UMapString &params)
 {
-    if(m_experimentId == -1)
+    if(m_experimentId.empty())
         return;
 
     try
@@ -172,7 +177,7 @@ void CMlflowTrainTask::logParams(const UMapString &params)
 
 void CMlflowTrainTask::logMetric(const std::string &key, float value, int step)
 {
-    if(m_experimentId == -1)
+    if(m_experimentId.empty())
         return;
 
     try
@@ -191,7 +196,7 @@ void CMlflowTrainTask::logMetric(const std::string &key, float value, int step)
 
 void CMlflowTrainTask::logMetrics(const std::map<std::string, float> &metrics, int step)
 {
-    if(m_experimentId == -1)
+    if(m_experimentId.empty())
         return;
 
     try
@@ -217,7 +222,7 @@ void CMlflowTrainTask::logMetrics(const std::map<std::string, float> &metrics, i
 
 void CMlflowTrainTask::logArtifact(const std::string &path)
 {
-    if(m_experimentId == -1)
+    if(m_experimentId.empty())
         return;
 
     try
@@ -236,7 +241,7 @@ void CMlflowTrainTask::logArtifact(const std::string &path)
 
 void CMlflowTrainTask::logArtifacts(const std::string &folderPath)
 {
-    if(m_experimentId == -1)
+    if(m_experimentId.empty())
         return;
 
     try
@@ -259,21 +264,56 @@ void CMlflowTrainTask::initMlFlow()
     {
         CPyEnsureGIL gil;
 
-        // Check mlflow server
+        // Check mlflow server: started with SQLite backend store (and migrated from file store if needed)
         object monitoring = import("ikomia.dnn.monitoring");
         monitoring.attr("check_mlflow_server")();
 
-        // Create experiment
-        auto date = "experiment_" + QDateTime::currentDateTime().toString(Qt::ISODate).toStdString();
-        str strDate(date);
-
         object mlflow = import("mlflow");
         mlflow.attr("set_tracking_uri")(Utils::MLflow::getTrackingURI());
-        m_experimentId = std::stoi(extract<std::string>(mlflow.attr("create_experiment")(strDate)));
     }
     catch(error_already_set&)
     {
         //Not a critical error
         Utils::print(Utils::Python::handlePythonException(), QtWarningMsg);
+    }
+}
+
+void CMlflowTrainTask::createExperiment()
+{
+    // GIL must be held by caller
+    m_experimentId.clear();
+
+    try
+    {
+        auto name = "experiment_" + QDateTime::currentDateTime().toString(Qt::ISODate).toStdString();
+        object mlflow = import("mlflow");
+        m_experimentId = extract<std::string>(str(mlflow.attr("create_experiment")(str(name))));
+    }
+    catch(error_already_set&)
+    {
+        m_experimentId.clear();
+        Utils::print(Utils::Python::handlePythonException(), QtWarningMsg);
+        Utils::print("Unable to create MLflow experiment. Please check for server startup errors.", QtWarningMsg);
+    }
+}
+
+bool CMlflowTrainTask::isExperimentActive() const
+{
+    // GIL must be held by caller
+    try
+    {
+        object mlflow = import("mlflow");
+        object experiment = mlflow.attr("get_experiment")(str(m_experimentId));
+
+        if(experiment.is_none())
+            return false;
+
+        std::string stage = extract<std::string>(experiment.attr("lifecycle_stage"));
+        return stage == "active";
+    }
+    catch(error_already_set&)
+    {
+        PyErr_Clear();
+        return false;
     }
 }
