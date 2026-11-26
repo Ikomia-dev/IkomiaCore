@@ -23,6 +23,7 @@
 #include "VectorConverter.hpp"
 #include "MapConverter.hpp"
 #include "PyDataProcessDocString.hpp"
+#include "PyModuleGuard.hpp"
 #include "Task/CTaskFactoryWrap.h"
 #include "Task/CTaskParamFactoryWrap.h"
 #include "Task/C2dImageTaskWrap.h"
@@ -106,6 +107,9 @@ void exposeNumericIO(const std::string& className)
 
 BOOST_PYTHON_MODULE(pydataprocess)
 {
+    if (initAsAliasIfAlreadyLoaded<CHardwareConfig>())
+        return;
+
     // Enable user-defined docstrings and python signatures, while disabling the C++ signatures
     docstring_options local_docstring_options(true, true, false);
 

@@ -23,6 +23,7 @@
 #include "COpencvImageIO.h"
 #include "CDataImageIO.h"
 #include "CDataVideoIO.h"
+#include "PyModuleGuard.hpp"
 
 void translateCException(const CException& e)
 {
@@ -31,6 +32,9 @@ void translateCException(const CException& e)
 
 BOOST_PYTHON_MODULE(pydataio)
 {
+    if (initAsAliasIfAlreadyLoaded<CDataImageIO>())
+        return;
+
     // Enable user-defined docstrings and python signatures, while disabling the C++ signatures
     docstring_options local_docstring_options(true, true, false);
 

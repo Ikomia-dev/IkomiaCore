@@ -25,6 +25,7 @@
 #include "CTimer.hpp"
 #include "UtilsDefine.hpp"
 #include "UtilsTools.hpp"
+#include "PyModuleGuard.hpp"
 
 void translate_exception(const CException& e)
 {
@@ -35,6 +36,9 @@ BOOST_PYTHON_MODULE(pyutils)
 {
     using namespace Ikomia::Utils;
     using namespace boost::python;
+
+    if (initAsAliasIfAlreadyLoaded<PluginState>())
+        return;
 
     // Enable user-defined docstrings and python signatures, while disabling the C++ signatures
     docstring_options local_docstring_options(true, true, false);

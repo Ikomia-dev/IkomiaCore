@@ -19,6 +19,7 @@
 
 #include "PyCore.h"
 #include "PyCoreDocString.hpp"
+#include "PyModuleGuard.hpp"
 #include <QString>
 #include <QHash>
 #include <boost/python/suite/indexing/map_indexing_suite.hpp>
@@ -100,6 +101,9 @@ void translateCException(const CException& e)
 
 BOOST_PYTHON_MODULE(pycore)
 {
+    if (initAsAliasIfAlreadyLoaded<Ikomia::GraphicsShape>())
+        return;
+
     // Enable user-defined docstrings and python signatures, while disabling the C++ signatures
     docstring_options core_docstring_options(true, true, false);
 

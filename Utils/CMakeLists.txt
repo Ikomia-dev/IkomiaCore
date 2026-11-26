@@ -20,6 +20,7 @@ add_library(ikUtils SHARED
     DesignPattern/CSingleton.hpp
     ExceptionCode.hpp
     PythonThread.hpp
+    PyModuleGuard.hpp
     UnitTestUtils.hpp
     UtilsDefine.hpp
     UtilsGlobal.hpp
@@ -73,6 +74,7 @@ set(PUBLIC_HEADERS_UTILS
     CProgressSignalHandler.h
     CWindowsDeviceEnumerator.h
     PythonThread.hpp
+    PyModuleGuard.hpp
     CSemanticVersion.h
 )
 
