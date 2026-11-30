@@ -1,6 +1,7 @@
 #include "CTextStreamIOWrap.h"
 #include <atomic>
 #include <thread>
+#include <optional>
 #include <chrono>
 
 
@@ -38,6 +39,7 @@ bool CPyTextStreamIO::isFeedFinished() const
 
 bool CPyTextStreamIO::isReadFinished() const
 {
+    std::lock_guard<std::mutex> lock(m_queueMutex);
     return m_chunkQueue.empty() && m_stream.isReadFinished();
 }
 
@@ -58,29 +60,38 @@ const CTextStreamIO& CPyTextStreamIO::stream() const
 
 std::string CPyTextStreamIO::readNext(float timeout)
 {
+    // Still under the GIL: keeps this check-then-start sequence serialized between Python threads
     if (!m_bQueueThreadActive)
         startQueueProcessing();
 
+    // Release the GIL while waiting so other Python threads (including the one feeding
+    // the stream) can run. It is released BEFORE locking m_queueMutex and reacquired after
+    // the lock is destroyed (reverse declaration order): a thread never waits for the GIL
+    // while holding the mutex. Nothing below touches Python objects.
+    std::optional<CPyAllowThreads> allowThreads;
+    if (PyGILState_Check())
+        allowThreads.emplace();
+
     std::unique_lock<std::mutex> lock(m_queueMutex);
 
-    // Otherwise, wait for data or timeout
+    // Wait for data, stop or timeout
     if (timeout > 0)
     {
         m_queueCv.wait_for(
                     lock,
                     std::chrono::milliseconds(int(timeout*1000)),
-                    [this]() { return !m_chunkQueue.empty() || m_bStopQueueProcess; }
+                    [this]() { return !m_chunkQueue.empty() || m_bStopQueueProcess || m_stream.isReadFinished(); }
         );
     }
     else
     {
         m_queueCv.wait(
                     lock,
-                    [this]() { return !m_chunkQueue.empty() || m_bStopQueueProcess; }
+                    [this]() { return !m_chunkQueue.empty() || m_bStopQueueProcess || m_stream.isReadFinished(); }
         );
     }
 
-    // Timeout or stopped
+    // Timeout, stopped or end of stream
     if (m_chunkQueue.empty())
         return "";
 
@@ -117,6 +128,7 @@ void CPyTextStreamIO::scheduleNextRead()
             if (m_bStopQueueProcess || ec)
             {
                 m_bQueueThreadActive = false;
+                notifyReaders();
                 return;
             }
 
@@ -133,13 +145,32 @@ void CPyTextStreamIO::scheduleNextRead()
             if (!m_stream.isReadFinished())
                 scheduleNextRead();
             else
+            {
                 m_bQueueThreadActive = false;
+                // End of stream with nothing queued: wake readNext() now instead of at its timeout
+                notifyReaders();
+            }
         }
     );
 }
 
+void CPyTextStreamIO::notifyReaders()
+{
+    // Empty critical section: a reader that has checked its predicate but not yet started
+    // waiting still holds the mutex, so it can't miss this notification
+    {
+        std::lock_guard<std::mutex> lock(m_queueMutex);
+    }
+    m_queueCv.notify_all();
+}
+
 std::string CPyTextStreamIO::readFull()
 {
+    // Blocks until close(): release the GIL so a Python thread can keep feeding the stream
+    std::optional<CPyAllowThreads> allowThreads;
+    if (PyGILState_Check())
+        allowThreads.emplace();
+
     return m_stream.readFull();
 }
 
@@ -157,7 +188,13 @@ void CPyTextStreamIO::clearData()
 
 void CPyTextStreamIO::shutdown()
 {
-    m_bStopQueueProcess = true;
+    {
+        // Set under the mutex so a reader between its predicate check and its wait can't miss it
+        std::lock_guard<std::mutex> lock(m_queueMutex);
+        m_bStopQueueProcess = true;
+    }
+    // Wake a reader blocked in readNext() instead of letting it run to its timeout
+    m_queueCv.notify_all();
     m_stream.shutdown();
 }
 

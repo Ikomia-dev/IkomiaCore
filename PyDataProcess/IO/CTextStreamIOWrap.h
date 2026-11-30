@@ -38,6 +38,7 @@ class CPyTextStreamIO: public CWorkflowTaskIO
 
         void                    startQueueProcessing();
         void                    scheduleNextRead();
+        void                    notifyReaders();
 
     private:
 
@@ -45,7 +46,7 @@ class CPyTextStreamIO: public CWorkflowTaskIO
         boost::asio::executor_work_guard<boost::asio::io_context::executor_type> m_workGuard;
         CTextStreamIO           m_stream;
         std::thread             m_ioThread;
-        std::mutex              m_queueMutex;
+        mutable std::mutex      m_queueMutex;
         std::deque<std::string> m_chunkQueue;
         std::condition_variable m_queueCv;
         std::atomic_bool        m_bQueueThreadActive{false};
