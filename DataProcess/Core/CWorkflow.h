@@ -176,7 +176,6 @@ class DATAPROCESSSHARED_EXPORT CWorkflow : public CWorkflowTask
 
         bool                            isRoot(const WorkflowVertex& id) const;
         bool                            isModified() const;
-        bool                            isStopped() const;
         bool                            isInputConnected(size_t index) const;
         bool                            isConnectedToRoot(const WorkflowVertex& id) const;
         bool                            isValid(const WorkflowVertex& id);
@@ -220,7 +219,24 @@ class DATAPROCESSSHARED_EXPORT CWorkflow : public CWorkflowTask
         void                            startIOAnalysis(const WorkflowVertex &idFrom);
         void                            startDepthFirstSearch();
 
-        void                            stop();
+        /**
+         * @brief Requests the workflow to stop.
+         * Sets the stop flag of the workflow (checked before each task) and forwards the request to the running task.
+         * The flag is cleared at the beginning of each run (see beginTaskRun()), so a request that arrives
+         * after the last task has started or while the workflow is idle does not cancel the next run.
+         */
+        void                            stop() override;
+
+        /**
+         * @brief Pre-run step of a workflow run: clears the stop flag and starts the timer.
+         * Unlike CWorkflowTask::beginTaskRun(), it does not check inputs (a workflow may have none)
+         * and emits no signal. Called at the start of run(), runFrom() and runTo().
+         */
+        void                            beginTaskRun() override;
+        /**
+         * @brief Post-run step of a workflow run: stores the elapsed time. Emits no signal.
+         */
+        void                            endTaskRun() override;
 
         void                            analyzeTaskIO(const WorkflowVertex& id);
 
@@ -316,7 +332,6 @@ class DATAPROCESSSHARED_EXPORT CWorkflow : public CWorkflowTask
         WorkflowVertex                  m_activeTask;
         WorkflowVertex                  m_runningTask;
         std::vector<bool>               m_inputBatchState;
-        std::atomic<bool>               m_bStopped{false};
         CIkomiaRegistry*                m_pRegistry = nullptr;
         GraphicsContextPtr              m_graphicsContextPtr = nullptr;
         CRunTaskManager                 m_runMgr;

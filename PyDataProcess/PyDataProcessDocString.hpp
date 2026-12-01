@@ -2612,10 +2612,12 @@ constexpr auto _wfRunDocString =
         "Please note that global inputs should be set before calling this function.\n\n";
 
 constexpr auto _wfStopDocString =
-        "Stop workflow execution."
-        "Each :py:class:`~ikomia.core.pycore.CWorkflowTask` object or derived must "
-        "reimplement the *stop()* function that will be called by the workflow. "
-        "Depending on the process implementation, stop may not be instantaneous.\n\n";
+        "Stop workflow execution. Tasks not started yet are skipped and the running task receives a "
+        ":py:meth:`~ikomia.core.pycore.CWorkflowTask.stop` call. Depending on the task implementation, "
+        "stop may not be instantaneous: a time-consuming task should poll "
+        ":py:meth:`~ikomia.core.pycore.CWorkflowTask.is_stopped` or reimplement *stop()*. "
+        "The request applies only to the current run: the stop flag is cleared when a new run starts, "
+        "so calling it while the workflow is idle has no effect on the next run.\n\n";
 
 constexpr auto _wfLoadDocString =
         "Load a workflow previously saved as JSON file. Common usage is to use Ikomia Studio to create your workflow "

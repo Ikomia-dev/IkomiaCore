@@ -30,6 +30,22 @@
 #include "IO/CGraphicsInput.h"
 #include "IO/CVideoIO.h"
 
+namespace
+{
+    // Calls beginTaskRun() on construction and endTaskRun() on destruction, so a workflow run
+    // always resets its stop state first and clears its running state even when a task throws.
+    class CWorkflowRunScope
+    {
+        public:
+            explicit CWorkflowRunScope(CWorkflow& workflow) : m_workflow(workflow) { m_workflow.beginTaskRun(); }
+            ~CWorkflowRunScope() { m_workflow.endTaskRun(); }
+            CWorkflowRunScope(const CWorkflowRunScope&) = delete;
+            CWorkflowRunScope& operator=(const CWorkflowRunScope&) = delete;
+        private:
+            CWorkflow& m_workflow;
+    };
+}
+
 //-------------------//
 //- Class CWorkflow -//
 //-------------------//
@@ -1078,11 +1094,6 @@ bool CWorkflow::isModified() const
     return newHashValue != m_hashValue;
 }
 
-bool CWorkflow::isStopped() const
-{
-    return m_bStopped;
-}
-
 bool CWorkflow::isInputConnected(size_t index) const
 {
     auto outEdges = boost::out_edges(m_root, m_graph);
@@ -1456,6 +1467,7 @@ void CWorkflow::clearOutputData(const std::vector<WorkflowVertex> &tasks)
 void CWorkflow::run()
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    CWorkflowRunScope runScope(*this);
 
     if(getTaskCount() == 0)
         throw CException(CoreExCode::INVALID_SIZE, "Empty workflow, no task to run", __func__, __FILE__, __LINE__);
@@ -1471,6 +1483,7 @@ void CWorkflow::run()
 void CWorkflow::runFrom(const WorkflowVertex &id)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    CWorkflowRunScope runScope(*this);
 
     if(getTaskCount() == 0)
         throw CException(CoreExCode::INVALID_SIZE, "Empty workflow can't be run", __func__, __FILE__, __LINE__);
@@ -1498,6 +1511,7 @@ void CWorkflow::runFrom(const WorkflowVertex &id)
 void CWorkflow::runTo(const WorkflowVertex& id)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    CWorkflowRunScope runScope(*this);
 
     if(getTaskCount() == 0)
         throw CException(CoreExCode::INVALID_SIZE, "Empty workflow can't be run", __func__, __FILE__, __LINE__);
@@ -1532,7 +1546,7 @@ void CWorkflow::runTasks(const std::vector<WorkflowVertex>& taskToExecute)
 
 void CWorkflow::runTasksSimple(const std::vector<WorkflowVertex> &taskToExecute)
 {
-    for(auto vertexIt=taskToExecute.begin(); vertexIt!=taskToExecute.end() && m_bStopped == false; ++vertexIt)
+    for(auto vertexIt=taskToExecute.begin(); vertexIt!=taskToExecute.end() && m_bStop == false; ++vertexIt)
     {
         auto pTask = m_graph[*vertexIt];
         if(pTask == nullptr)
@@ -1552,9 +1566,9 @@ void CWorkflow::runTasksSimple(const std::vector<WorkflowVertex> &taskToExecute)
         runTask(*vertexIt);
     }
 
-    if(m_bStopped == true)
+    if(m_bStop == true)
     {
-        m_bStopped = false;
+        m_bStop = false;
         throw CException(CoreExCode::PROCESS_CANCELLED, "Stop workflow requested", __func__, __FILE__, __LINE__);
     }
 }
@@ -1652,9 +1666,9 @@ void CWorkflow::runTask(const WorkflowVertex& id)
         throw CException(CoreExCode::INVALID_PARAMETER, "Null pointer exception", __func__, __FILE__, __LINE__);
     else
     {
-        if(m_bStopped == true)
+        if(m_bStop == true)
         {
-            m_bStopped = false;
+            m_bStop = false;
             throw CException(CoreExCode::PROCESS_CANCELLED, QObject::tr("Workflow stop requested by user").toStdString(), __func__, __FILE__, __LINE__);
         }
 
@@ -1698,9 +1712,23 @@ void CWorkflow::startDepthFirstSearch()
 
 void CWorkflow::stop()
 {
-    m_bStopped = true;
+    CWorkflowTask::stop();
     m_signalHandler->doSetMessage(QObject::tr("Stopping workflow..."));
     m_runMgr.stop(getTask(m_runningTask));
+}
+
+void CWorkflow::beginTaskRun()
+{
+    std::lock_guard<std::mutex> lock(CWorkflowTask::m_mutex);
+    m_bRunning = true;
+    m_bStop = false;
+    m_timer.start();
+}
+
+void CWorkflow::endTaskRun()
+{
+    m_elapsedTime = m_timer.get_total_elapsed_ms();
+    m_bRunning = false;
 }
 
 void CWorkflow::analyzeTaskIO(const WorkflowVertex &id)
