@@ -645,6 +645,11 @@ bool CWorkflowTask::isRunning() const
     return m_bRunning;
 }
 
+bool CWorkflowTask::isStopped() const
+{
+    return m_bStop;
+}
+
 bool CWorkflowTask::isGraphicsChangedListening() const
 {
     return false;

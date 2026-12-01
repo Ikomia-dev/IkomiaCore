@@ -522,9 +522,18 @@ constexpr auto _setParamValuesDocString =
         "   values (dict): string pairs (parameter name, value)\n\n";
 
 constexpr auto _stopDocString =
-        "Notify that the task is requested to stop. "
-        "It is higly recommended to manage this stop event and override the method for time-consuming tasks. "
+        "Notify that the task is requested to stop. It may be called from another thread while "
+        ":py:meth:`~ikomia.core.pycore.CWorkflowTask.run` is executing. "
+        "Time-consuming tasks should either poll :py:meth:`~ikomia.core.pycore.CWorkflowTask.is_stopped` in their "
+        "processing loop, or override this method to interrupt a blocking operation (e.g. close a network stream). "
         "Base class implementation must be called before any other instructions.\n\n";
+
+constexpr auto _isStoppedDocString =
+        "Check whether the task has been requested to stop (see :py:meth:`~ikomia.core.pycore.CWorkflowTask.stop`) "
+        "since its current run started. Long-running tasks can poll it in their processing loop to exit early. "
+        "The flag is reset by :py:meth:`~ikomia.core.pycore.CWorkflowTask.begin_task_run`.\n\n"
+        "Returns:\n\n"
+        "   bool: True if a stop has been requested, False otherwise\n";
 
 constexpr auto _updateStaticOutputsDocString =
         "Updates the static information deduced from inputs. "

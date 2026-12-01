@@ -422,6 +422,13 @@ class CORESHARED_EXPORT CWorkflowTask
          * @return True if it's running, False otherwise.
          */
         bool                        isRunning() const;
+        /**
+         * @brief Checks if the task has been requested to stop (see stop()) since its current run started.
+         * Long-running tasks can poll it in their processing loop to exit early.
+         * The flag is reset by beginTaskRun().
+         * @return True if a stop has been requested, False otherwise.
+         */
+        bool                        isStopped() const;
 
         /**
          * @brief Checks if the task is listening to graphics changed event.
@@ -646,7 +653,9 @@ class CORESHARED_EXPORT CWorkflowTask
 
         /**
          * @brief Notifies that the task is requested to stop.
-         * It is higly recommended to manage this stop event and override the method for time-consuming task.
+         * It may be called from another thread while run() is executing.
+         * Time-consuming tasks should either poll isStopped() in their processing loop, or override this
+         * method to interrupt a blocking operation (e.g. close a network stream).
          * Base class implementation must be called before any other instructions.
          */
         virtual void                stop();
