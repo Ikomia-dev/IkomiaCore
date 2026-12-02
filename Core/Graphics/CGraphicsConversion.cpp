@@ -64,6 +64,73 @@ std::vector<ProxyGraphicsItemPtr> CGraphicsConversion::binaryMaskToProxyGraphics
     return blobsToProxyGraphics(polygonArray, hierarchy, penColor, brushColor, lineSize);
 }
 
+std::vector<CPointF> CGraphicsConversion::simplifyPolygon(const std::vector<CPointF> &points, double tolerance, size_t maxPoints)
+{
+    std::vector<cv::Point2f> pts;
+    pts.reserve(points.size());
+
+    for(const auto& point : points)
+    {
+        cv::Point2f pt(point.getX(), point.getY());
+        if(pts.empty() || pts.back() != pt)
+            pts.push_back(pt);
+    }
+
+    if(pts.size() > 1 && pts.front() == pts.back())
+        pts.pop_back();
+
+    std::vector<cv::Point2f> result;
+    if(pts.size() <= 3)
+        result = pts;
+    else
+    {
+        tolerance = std::max(tolerance, 0.0);
+        cv::approxPolyDP(pts, result, tolerance, true);
+
+        if(maxPoints > 0)
+        {
+            maxPoints = std::max<size_t>(maxPoints, 3);
+            if(result.size() > maxPoints)
+            {
+                // Smallest tolerance that fits: grow an upper bound, then bisect
+                std::vector<cv::Point2f> candidate;
+                double low = tolerance;
+                double high = std::max(2.0 * tolerance, 1.0);
+
+                cv::approxPolyDP(pts, candidate, high, true);
+                while(candidate.size() > maxPoints)
+                {
+                    low = high;
+                    high *= 2.0;
+                    cv::approxPolyDP(pts, candidate, high, true);
+                }
+                result = candidate;
+
+                for(int i=0; i<30 && high - low > 1e-3 * high; ++i)
+                {
+                    double mid = 0.5 * (low + high);
+                    cv::approxPolyDP(pts, candidate, mid, true);
+                    if(candidate.size() > maxPoints)
+                        low = mid;
+                    else
+                    {
+                        high = mid;
+                        result = candidate;
+                    }
+                }
+            }
+        }
+    }
+
+    std::vector<CPointF> simplified;
+    simplified.reserve(result.size());
+
+    for(const auto& pt : result)
+        simplified.push_back(CPointF(pt.x, pt.y));
+
+    return simplified;
+}
+
 QList<QGraphicsItem*> CGraphicsConversion::blobsToGraphics(const std::vector<std::vector<cv::Point>>& polygonArray,
                                                            const std::vector<cv::Vec4i>& hierarchy, QGraphicsItem *pParent,
                                                            const CColor &penColor, const CColor &brushColor, int lineSize)

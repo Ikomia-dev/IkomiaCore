@@ -263,6 +263,18 @@ constexpr auto _graphicsToBinaryMaskDocString =
         "Args:\n\n"
         "   graphics (list of :py:class:`~ikomia.core.pycore.CGraphicsItem`)\n\n";
 
+constexpr auto _simplifyPolygonDocString =
+        "Simplify a closed polygon with the Douglas-Peucker algorithm. "
+        "Every input vertex stays within the tolerance of the result. "
+        "If more than max_points points are needed, the tolerance is raised until the polygon fits. "
+        "Consecutive duplicate points and the closing point are removed.\n\n"
+        "Args:\n\n"
+        "   points (list of :py:class:`~ikomia.core.pycore.CPointF`): polygon vertices, closing point optional\n\n"
+        "   tolerance (float): maximum distance between the input and the result, in point units\n\n"
+        "   max_points (int): maximum number of points kept, 0 for no limit (values below 3 are raised to 3)\n\n"
+        "Returns:\n\n"
+        "   list of :py:class:`~ikomia.core.pycore.CPointF`: kept vertices, without closing point\n";
+
 //-------------------------//
 //----- CWorkflowTask -----//
 //-------------------------//

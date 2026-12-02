@@ -676,6 +676,49 @@ void CCoreGraphicsTests::conversionTest()
     QVERIFY(nbComplexPoly == 1);
 }
 
+void CCoreGraphicsTests::simplifyPolygonTest()
+{
+    // Square with collinear points, duplicates and closing point -> 4 corners
+    std::vector<CPointF> square;
+    for(int i=0; i<10; ++i) square.push_back(CPointF(i, 0));
+    for(int i=0; i<10; ++i) square.push_back(CPointF(10, i));
+    square.push_back(CPointF(10, 10));
+    for(int i=0; i<10; ++i) square.push_back(CPointF(10 - i, 10));
+    for(int i=0; i<10; ++i) square.push_back(CPointF(0, 10 - i));
+    square.push_back(CPointF(0, 0));
+    auto corners = CGraphicsConversion::simplifyPolygon(square, 0.0);
+    QVERIFY(corners.size() == 4);
+
+    // Star: error bounded by the tolerance, fewer points for larger tolerances
+    std::vector<CPointF> star;
+    const int n = 500;
+    for(int i=0; i<n; ++i)
+    {
+        double angle = 2.0 * CV_PI * i / n;
+        double radius = 150.0 + 110.0 * std::cos(5.0 * angle);
+        star.push_back(CPointF(radius * std::cos(angle), radius * std::sin(angle)));
+    }
+    auto fine = CGraphicsConversion::simplifyPolygon(star, 0.5);
+    auto coarse = CGraphicsConversion::simplifyPolygon(star, 8.0);
+    QVERIFY(fine.size() < star.size());
+    QVERIFY(coarse.size() < fine.size());
+
+    // Cap: at most maxPoints, 5 tips and 5 valleys for 10 points
+    auto capped = CGraphicsConversion::simplifyPolygon(star, 0.0, 10);
+    QVERIFY(capped.size() <= 10 && capped.size() >= 8);
+    int tips = 0;
+    for(const auto& pt : capped)
+        if(std::hypot(pt.getX(), pt.getY()) > 250.0)
+            tips++;
+    QVERIFY(tips == 5);
+
+    // Small inputs are returned as is, caps below 3 are raised to 3
+    std::vector<CPointF> triangle = {CPointF(0, 0), CPointF(1, 0), CPointF(0, 1)};
+    QVERIFY(CGraphicsConversion::simplifyPolygon(triangle, 5.0).size() == 3);
+    QVERIFY(CGraphicsConversion::simplifyPolygon(star, 0.0, 1).size() <= 3);
+    QVERIFY(CGraphicsConversion::simplifyPolygon({}, 1.0).empty());
+}
+
 //Need a valid QApplication to test CGraphicsText
 QTEST_MAIN(CCoreGraphicsTests)
 //QTEST_GUILESS_MAIN(CCoreGraphicsTests)

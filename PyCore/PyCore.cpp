@@ -323,6 +323,8 @@ BOOST_PYTHON_MODULE(pycore)
         .def(init<>("Default constructor", args("self")))
         .def(init<int, int>(_ctorGraphicsConv, args("self", "width", "height")))
         .def("graphics_to_binary_mask", proxyGraphicsToBinaryMask, _graphicsToBinaryMaskDocString, args("self", "graphics"))
+        .def("simplify_polygon", &CGraphicsConversion::simplifyPolygon, _simplifyPolygonDocString, (arg("points"), arg("tolerance"), arg("max_points")=0))
+        .staticmethod("simplify_polygon")
     ;
 
     //------------------------------//

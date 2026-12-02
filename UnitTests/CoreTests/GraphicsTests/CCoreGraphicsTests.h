@@ -29,6 +29,7 @@ class CCoreGraphicsTests : public QObject
         void    textTest();
         void    layerTest();
         void    conversionTest();
+        void    simplifyPolygonTest();
 
     private:
 

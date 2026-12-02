@@ -88,6 +88,18 @@ class CORESHARED_EXPORT CGraphicsConversion
         void                    insertToImage(CMat& image, const CProxyGraphicsText* pItem, bool bForceFill, bool bBinary, bool bgr);
         void                    insertToImage(CMat& image, const CProxyGraphicsComplexPoly* pItem, bool bForceFill, bool bBinary, bool bgr);
 
+        /**
+         * @brief Simplify a closed polygon with the Douglas-Peucker algorithm (cv::approxPolyDP).
+         * Every input vertex stays within tolerance of the result. If more than maxPoints are needed,
+         * the tolerance is raised (binary search) until the polygon fits.
+         * Consecutive duplicate points and the closing point are removed.
+         * @param points: polygon vertices, closing point optional.
+         * @param tolerance: maximum distance between the input and the result, in point units (negative = 0).
+         * @param maxPoints: maximum number of points kept, 0 for no limit (values below 3 are raised to 3).
+         * @return kept vertices, without closing point.
+         */
+        static std::vector<CPointF> simplifyPolygon(const std::vector<CPointF>& points, double tolerance, size_t maxPoints = 0);
+
     private:
 
         std::vector<CPointF>    convertToPolygon(const std::vector<cv::Point>& cvPoly);
