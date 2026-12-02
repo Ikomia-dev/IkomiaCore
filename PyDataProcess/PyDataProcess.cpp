@@ -585,7 +585,7 @@ BOOST_PYTHON_MODULE(pydataprocess)
         .add_property("box", &CInstanceSegmentation::getBox, &CInstanceSegmentation::setBox, "Object bounding box [x, y, width, height]")
         .add_property("mask", &CInstanceSegmentation::getMask, &CInstanceSegmentation::setMask, "Object mask (numpy array)")
         .add_property("color", &CInstanceSegmentation::getColor, &CInstanceSegmentation::setColor, "Object display color [r, g, b, a]")
-        .def_readonly("polygons", &CInstanceSegmentation::m_polygons)
+        .add_property("polygons", &CInstanceSegmentation::getPolygons, "Object mask contours (list of :py:class:`~ikomia.core.pycore.CGraphicsPolygon` or :py:class:`~ikomia.core.pycore.CGraphicsComplexPolygon`), read-only")
         .def("__repr__", &CInstanceSegmentation::repr)
         .def(self_ns::str(self_ns::self))
     ;
