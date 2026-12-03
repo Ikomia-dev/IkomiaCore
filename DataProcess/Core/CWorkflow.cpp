@@ -44,6 +44,42 @@ namespace
         private:
             CWorkflow& m_workflow;
     };
+
+    // Workflow type stored in JSON, over the file format versions:
+    // - missing: workflows saved before the type was stored -> GENERIC (what reading 0 used to give)
+    // - integer: legacy TaskType id (0 to 4)
+    // - string: TaskTypeEx type name (current format)
+    TaskTypeEx typeFromJson(const QJsonValue& jsonType)
+    {
+        if (jsonType.isUndefined() || jsonType.isNull())
+            return TaskType::GENERIC;
+
+        if (jsonType.isDouble())
+        {
+            TaskTypeEx type(jsonType.toInt());
+            if (!type.isBaseValue())
+            {
+                std::string msg = "Error while loading workflow: invalid workflow type id " + std::to_string(jsonType.toInt());
+                throw CException(CoreExCode::INVALID_JSON_FORMAT, msg, __func__, __FILE__, __LINE__);
+            }
+            return type;
+        }
+
+        if (jsonType.isString())
+        {
+            std::string typeName = jsonType.toString().toStdString();
+            try
+            {
+                return TaskTypeEx::fromTypeName(typeName);
+            }
+            catch (const std::runtime_error&)
+            {
+                std::string msg = "Error while loading workflow: unknown workflow type '" + typeName + "'";
+                throw CException(CoreExCode::INVALID_JSON_FORMAT, msg, __func__, __FILE__, __LINE__);
+            }
+        }
+        throw CException(CoreExCode::INVALID_JSON_FORMAT, "Error while loading workflow: invalid workflow type", __func__, __FILE__, __LINE__);
+    }
 }
 
 //-------------------//
@@ -2284,7 +2320,7 @@ void CWorkflow::loadJSON(const std::string &path)
         throw CException(CoreExCode::INVALID_JSON_FORMAT, "Error while loading workflow: empty JSON workflow", __func__, __FILE__, __LINE__);
 
     // Type
-    m_type = TaskTypeEx::fromTypeName(jsonWorkflow["type"].toString().toStdString());
+    m_type = typeFromJson(jsonWorkflow["type"]);
 
     // Metadata
     QJsonObject jsonMetadata = jsonWorkflow["metadata"].toObject();
