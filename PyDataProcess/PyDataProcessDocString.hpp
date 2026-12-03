@@ -2480,7 +2480,24 @@ constexpr auto _wfGetFinalTasks =
 constexpr auto _wfGetRootTargetTypesDocString =
         "Get all input data types of the tasks connected to the root node.\n\n"
         "Returns:\n\n"
-        "   list of :py:class:`~ikomia.core.pycore.IODataType`: data types\n\n";
+        "   list of :py:class:`~ikomia.core.pycore.IODataType`: data types, first type of each root output, sorted by root output index\n\n";
+
+constexpr auto _wfGetRootInputSlotsDocString =
+        "Get the workflow input slots, from the connections of the root node. "
+        "A slot is a root output index connected to at least one task input. "
+        "For each slot, the distinct original input data types of the connected task inputs are given, in connection order "
+        "(original type: the one declared by the task, before any input/output analysis). "
+        "Root output indices that are connected to no task are not listed.\n\n"
+        "Returns:\n\n"
+        "   dict[int, list of :py:class:`~ikomia.core.pycore.IODataType`]: root output index -> data types\n\n"
+        "Example:\n\n"
+        "   >>> wf.get_root_input_slots()\n"
+        "   {0: [IODataType.IMAGE], 2: [IODataType.IMAGE_BINARY]}\n\n";
+
+constexpr auto _wfGetConfigDocString =
+        "Get the workflow configuration entries (set with :py:meth:`set_cfg_entry`), such as 'WholeVideo'.\n\n"
+        "Returns:\n\n"
+        "   dict[str, str]: configuration key -> value\n\n";
 
 constexpr auto _wfGetTotalElapsedTimeDocString =
         "Get the total workflow running time in milliseconds\n\n"
@@ -2508,9 +2525,13 @@ constexpr auto _wfGetLastRunFolder =
         "   str: output folder path (with timestamp added)\n\n";
 
 constexpr auto _wfGetExposedParamsDocString =
-    "Get list of available workflow parameters. For each parameter, parameter name and value are provided.\n\n"
+    "Get the exposed workflow parameters. For each parameter, the current value of the task parameter it targets "
+    "and the description given when the parameter was exposed are provided.\n\n"
     "Returns:\n\n"
-    "   parameters (dict): list of name-value pairs.\n\n";
+    "   dict[str, dict[str, str]]: parameter name -> {'value': str, 'description': str}\n\n"
+    "Example:\n\n"
+    "   >>> wf.get_exposed_parameters()\n"
+    "   {'kernel_size': {'value': '5', 'description': 'Size of the box filter kernel'}}\n\n";
 
 constexpr auto _getOutputDocString =
     "Get output at position index.\n\n"
