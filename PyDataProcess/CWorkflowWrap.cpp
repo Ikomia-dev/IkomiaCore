@@ -169,17 +169,19 @@ uintptr_t CWorkflowWrap::getEdgeTarget(size_t id)
         return 0;
 }
 
-UMapString CWorkflowWrap::getExposedParameters()
+boost::python::dict CWorkflowWrap::getExposedParameters()
 {
-    UMapString params;
+    boost::python::dict params;
     CWorkflow::ExposedParams exposedParams = CWorkflow::getExposedParameters();
 
     for (auto it=exposedParams.begin(); it!=exposedParams.end(); ++it)
     {
         WorkflowTaskPtr task = getTask(it->second.getTaskId());
         UMapString taskParams = task->getParamValues();
-        std::string value = taskParams[it->second.getTaskParamName()];
-        params.insert(std::make_pair(it->first, value));
+        boost::python::dict param;
+        param["value"] = taskParams[it->second.getTaskParamName()];
+        param["description"] = it->second.getDescription();
+        params[it->first] = param;
     }
     return params;
 }

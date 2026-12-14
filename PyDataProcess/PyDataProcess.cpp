@@ -159,6 +159,8 @@ BOOST_PYTHON_MODULE(pydataprocess)
 
     // Register std::map<T>
     registerStdMap<int, std::string>();
+    registerStdMap<std::string, std::string>();
+    registerStdMap<size_t, std::vector<IODataTypeEx>>();
 
     //Register exceptions
     register_exception_translator<CException>(&translateCException);
@@ -1172,6 +1174,8 @@ BOOST_PYTHON_MODULE(pydataprocess)
         .def("get_edge_target", &CWorkflowWrap::getEdgeTarget, _wfGetEdgeTargetDocString, args("self", "id"))
         .def("get_final_tasks", &CWorkflow::getFinalTasks, _wfGetFinalTasks, args("self"))
         .def("get_root_target_types", &CWorkflow::getRootTargetTypes, _wfGetRootTargetTypesDocString, args("self"))
+        .def("get_root_input_slots", &CWorkflow::getRootInputSlots, _wfGetRootInputSlotsDocString, args("self"))
+        .def("get_config", &CWorkflow::getConfig, _wfGetConfigDocString, args("self"))
         .def("get_total_elapsed_time", &CWorkflow::getTotalElapsedTime, _wfGetTotalElapsedTimeDocString, args("self"))
         .def("get_elapsed_time_to", &CWorkflowWrap::getElapsedTimeTo, _wfGetElapsedTimeToDocString, args("self", "task_id"))
         .def("get_required_tasks", &CWorkflow::getRequiredTasks, _wfGetRequiredTasks, args("path"))

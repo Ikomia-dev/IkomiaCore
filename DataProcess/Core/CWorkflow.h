@@ -159,7 +159,8 @@ class DATAPROCESSSHARED_EXPORT CWorkflow : public CWorkflowTask
         double                          getElapsedTimeTo(const WorkflowVertex& id);
         double                          getTotalElapsedTime() const;
         CDataInfoPtr                    getIOInfo(const WorkflowVertex& id, size_t index, bool bInput);
-        std::vector<IODataTypeEx> getRootTargetTypes() const;
+        std::map<size_t, std::vector<IODataTypeEx>> getRootInputSlots() const;
+        std::vector<IODataTypeEx>       getRootTargetTypes() const;
         static std::vector<std::string> getRequiredTasks(const std::string& path);
         MapString                       getConfig() const;
         std::string                     getLastRunFolder() const;

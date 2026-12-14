@@ -23,6 +23,7 @@
 #include <QDebug>
 #include <QFile>
 #include <unordered_map>
+#include <algorithm>
 #include <boost/graph/graphviz.hpp>
 #include "Main/CoreTools.hpp"
 #include "Graphics/CGraphicsLayer.h"
@@ -944,10 +945,9 @@ CDataInfoPtr CWorkflow::getIOInfo(const WorkflowVertex &id, size_t index, bool b
     return nullptr;
 }
 
-std::vector<IODataTypeEx> CWorkflow::getRootTargetTypes() const
+std::map<size_t, std::vector<IODataTypeEx>> CWorkflow::getRootInputSlots() const
 {
-    std::set<int> srcIndices;
-    std::vector<IODataTypeEx> types;
+    std::map<size_t, std::vector<IODataTypeEx>> inputSlots;
     auto outEdges = boost::out_edges(m_root, m_graph);
 
     for(auto it=outEdges.first; it!=outEdges.second; ++it)
@@ -956,15 +956,22 @@ std::vector<IODataTypeEx> CWorkflow::getRootTargetTypes() const
         WorkflowTaskPtr targetTask = m_graph[target];
         WorkflowEdgePtr edge = m_graph[*it];
         IODataTypeEx type = targetTask->getOriginalInputDataType(edge->getTargetIndex());
-        int srcIndex = edge->getSourceIndex();
+        auto& types = inputSlots[edge->getSourceIndex()];
 
-        auto itIndex = srcIndices.find(srcIndex);
-        if(itIndex == srcIndices.end())
-        {
-            srcIndices.insert(srcIndex);
+        if(std::find(types.begin(), types.end(), type) == types.end())
             types.push_back(type);
-        }
     }
+    return inputSlots;
+}
+
+std::vector<IODataTypeEx> CWorkflow::getRootTargetTypes() const
+{
+    std::vector<IODataTypeEx> types;
+    auto inputSlots = getRootInputSlots();
+
+    for(const auto& slot : inputSlots)
+        types.push_back(slot.second.front());
+
     return types;
 }
 
