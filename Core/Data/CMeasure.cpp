@@ -61,6 +61,11 @@ std::vector<CMeasure> CMeasure::getAvailableMeasures()
         measures.push_back(measure);
     }
 
+    // Custom measures are stored in the Ikomia Studio database. Qt SQL needs a QCoreApplication,
+    // which only exists in Studio: from the Python API, only internal measures are available.
+    if(QCoreApplication::instance() == nullptr)
+        return measures;
+
     auto db = Utils::Database::connect(Utils::Database::getMainPath(), Utils::Database::getMainConnectionName());
     if(db.isValid())
     {

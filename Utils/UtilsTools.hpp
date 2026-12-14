@@ -803,20 +803,40 @@ namespace Ikomia
 
         namespace Database
         {
+            // Never call QSqlDatabase::lastError() directly on a connection that may be driverless:
+            // since Qt 6.12, an unavailable driver gives a null driver and lastError() dereferences it.
+            inline std::string lastErrorText(const QSqlDatabase& db)
+            {
+                if(db.driver() == nullptr)
+                {
+                    std::string msg = "SQL driver QSQLITE not available";
+                    if(QCoreApplication::instance() == nullptr)
+                        msg += " (Qt SQL requires a QCoreApplication instance)";
+
+                    return msg;
+                }
+                return db.lastError().text().toStdString();
+            }
+
             inline QSqlDatabase connect(const QString& path, const QString& connectionName)
             {
                 auto db = QSqlDatabase::database(connectionName);
                 if(!db.isValid())
                 {
                     db = QSqlDatabase::addDatabase("QSQLITE", connectionName);
-                    db.setDatabaseName(path);
-
                     if(!db.isValid())
-                        throw CException(DatabaseExCode::INVALID_QUERY, db.lastError().text().toStdString(), __func__, __FILE__, __LINE__);
+                    {
+                        std::string msg = lastErrorText(db);
+                        // Release our handle first, then drop the connection so a later call can retry
+                        db = QSqlDatabase();
+                        QSqlDatabase::removeDatabase(connectionName);
+                        throw CException(DatabaseExCode::INVALID_QUERY, msg, __func__, __FILE__, __LINE__);
+                    }
 
+                    db.setDatabaseName(path);
                     bool bOpen = db.open();
                     if(!bOpen)
-                        throw CException(DatabaseExCode::INVALID_QUERY, db.lastError().text().toStdString(), __func__, __FILE__, __LINE__);
+                        throw CException(DatabaseExCode::INVALID_QUERY, lastErrorText(db), __func__, __FILE__, __LINE__);
 
                     QSqlQuery q(db);
                     if(!q.exec("PRAGMA foreign_keys = ON;"))
